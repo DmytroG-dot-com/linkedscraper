@@ -1,0 +1,4 @@
+node_modules/
+config/app.json
+data/linkedin-profile/
+data/state.json

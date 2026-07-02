@@ -1,0 +1,464 @@
+{
+  "name": "Linkedin posts parsing for fit check, append fits to sheet",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "linkedin-post-fit-check",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "cfc99e7f-718a-4500-baa9-d3903e9e4b77",
+      "name": "Webhook"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Post Text": "={{ $('Code in JavaScript').item.json.post_text }}",
+            "user feed url": "={{ $('Code in JavaScript').item.json.post_url }}",
+            "date": "={{ $('Code in JavaScript').item.json.published }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Post Text",
+              "displayName": "Post Text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "user feed url",
+              "displayName": "user feed url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "date",
+              "displayName": "date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1184,
+        128
+      ],
+      "id": "ec3a15cd-fc9b-41f3-8b1c-481bc273f77a",
+      "name": "Append row in sheet"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are evaluating whether the candidate is a fit for a real job opportunity.\n\nUse ONLY the supplied knowledge base.\n\nDo not invent experience.\n\nKnowledge Base:\n\n{{ $json.knowledge }}\n\nLinkedIn Post:\n\n{{ $('Webhook').item.json.body.post.text }}\n\nLinkedIn URL:\n\n{{ $('Webhook').item.json.body.post.url }}\n\nDetermine the fit.\n\nDefinitions:\n\nperfect_fit\n- Direct match with the candidate's strongest experience.\n- The role heavily overlaps with operations, delivery, project management, CRM, RevOps, Growth Ops, Technical PM, automation or systems ownership.\n\ngood_fit\n- Strong adjacent experience.\n- Some skills would need to transfer but the overlap is meaningful.\n\nweak_fit\n- Limited overlap.\n\nnot_fit\n- Little or no relevant experience.\n\nReturn ONLY JSON.\n\n{\n  \"fit\":\"perfect_fit|good_fit|weak_fit|not_fit\",\n  \"score\":0,\n  \"role_detected\":\"\",\n  \"reason\":\"\",\n  \"matching_proof\":[],\n  \"recommended_action\":\"\"\n}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        496,
+        208
+      ],
+      "id": "35895e70-bd2b-4482-9f97-c178d91ff1f3",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        496,
+        352
+      ],
+      "id": "c8157191-0385-4d4a-b8de-d87c4188c690",
+      "name": "OpenAI Chat Model"
+    },
+    {
+      "parameters": {
+        "jsCode": "let raw = $json.output || $json.text || $json.response || '';\n\nif (typeof raw !== 'string') {\n  raw = JSON.stringify(raw);\n}\n\nraw = raw\n  .replace(/```json/gi, '')\n  .replace(/```/g, '')\n  .trim();\n\nconst parsed = JSON.parse(raw);\n\nreturn [\n  {\n    json: {\n      ...parsed,\n      is_job_post: true,\n      post_url: $('Webhook').item.json.body.post.url,\n      post_text: $('Webhook').item.json.body.post.text,\n      author: $('Webhook').item.json.body.post.authorName,\n      published: $('Webhook').item.json.body.post.publishedLabel\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        208
+      ],
+      "id": "df9fe5f1-dcec-49e0-867c-1801a3102f67",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a classifier.\n\nYour only task is to determine whether this LinkedIn post is announcing an actual job opportunity.\n\nA post IS a job post if it:\n\n- announces an open role\n- says \"we're hiring\"\n- says \"I'm hiring\"\n- asks people to apply\n- asks for referrals\n- links to a job listing\n- describes a role they are actively filling\n\nA post is NOT a job post if it is:\n\n- career advice\n- interview advice\n- thought leadership\n- personal stories\n- engagement bait\n- motivational content\n- hiring trends\n- discussing recruiting without an active opening\n- \"here's how to get hired\"\n- \"what hiring managers want\"\n\nReturn ONLY JSON.\n\n{\n  \"is_job_post\": true,\n  \"confidence\": 98,\n  \"reason\": \"\"\n}\n\nLinkedIn Post:\n\n{{ $('Webhook').item.json.body.post.text }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        352,
+        -208
+      ],
+      "id": "e20f90f2-d8f8-4717-a5fe-420213de21a9",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "cee2404d-83c7-4a93-a393-e0c8357d415c",
+              "leftValue": "={{ $json.is_job_post }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        752,
+        -208
+      ],
+      "id": "009887dc-a6a9-47a7-bcf2-0f3ac5acd2be",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "let raw = $json.output || $json.text || $json.response || '';\n\nif (typeof raw !== 'string') {\n  raw = JSON.stringify(raw);\n}\n\nraw = raw\n  .replace(/```json/gi, '')\n  .replace(/```/g, '')\n  .trim();\n\nconst parsed = JSON.parse(raw);\n\nreturn [\n  {\n    json: {\n      ...parsed,\n      post_url: $('Webhook').item.json.body.post.url,\n      post_text: $('Webhook').item.json.body.post.text,\n      author: $('Webhook').item.json.body.post.authorName,\n      published: $('Webhook').item.json.body.post.publishedLabel\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        -208
+      ],
+      "id": "80e164bd-a099-417a-84eb-0d5bc0d56261",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-3.5-turbo",
+          "mode": "list",
+          "cachedResultName": "gpt-3.5-turbo"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        352,
+        -80
+      ],
+      "id": "a701750e-e0be-4273-9b47-48d81fc56c76",
+      "name": "OpenAI Chat Model1"
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "=🔥 New LinkedIn fit found\n\npost: {{ $('Code in JavaScript').item.json.post_text }}\nwhen: {{ $('Code in JavaScript').item.json.published }}\nurl: {{ $('Code in JavaScript').item.json.post_url }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1184,
+        304
+      ],
+      "id": "2820aada-f952-4512-9deb-4635035f6b5c",
+      "name": "Send a text message"
+    },
+    {
+      "parameters": {
+        "content": "checks if its actual job post and not another linkedin slop",
+        "height": 80,
+        "color": 3
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        464,
+        -304
+      ],
+      "typeVersion": 1,
+      "id": "ea497f63-9fdf-464d-b94d-99dac4fc0445",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "checks if its a good fit for you, adds to sheet and sends in telegram so you can apply",
+        "height": 80,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        576,
+        112
+      ],
+      "typeVersion": 1,
+      "id": "284c628f-3613-4326-ba21-3e53df2ea5cc",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b853f986-cc46-4065-8dfd-a2ca6c448842",
+              "name": "body.post.url",
+              "value": "={{ $json.body.post.url }}",
+              "type": "string"
+            },
+            {
+              "id": "8c4cce8d-9ca7-454f-ac1f-a33480f9d8c5",
+              "name": "body.post.text",
+              "value": "={{ $json.body.post.text }}",
+              "type": "string"
+            },
+            {
+              "id": "d93d873b-d0a8-49d0-a980-8f6e9c9aee70",
+              "name": "knowledge",
+              "value": "REPLACE THIS WITH YOUR OWN KNOWLEDGE BASE. Add your portfolio, experience, roles, wins, tech stack, industries, and anything else the AI should use to judge fit.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        176,
+        0
+      ],
+      "id": "8f5b6fb1-ff99-49ae-80af-93de9771ccc1",
+      "name": "Set portfolio + skills knowledge"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "7f93e5b4-8523-49e6-bfb5-9e5b8a858a9d",
+              "leftValue": "={{ $json.fit }}",
+              "rightValue": "not_fit",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        960,
+        208
+      ],
+      "id": "f1e2c375-add7-4076-bc2d-be20e100b4cf",
+      "name": "If1"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Set portfolio + skills knowledge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        []
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set portfolio + skills knowledge": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "executionTimeout": -1
+  },
+  "versionId": "628219e5-1c89-4171-af51-dfd6c65d7837",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "MYRnVUort4rbi8h2",
+  "tags": []
+}

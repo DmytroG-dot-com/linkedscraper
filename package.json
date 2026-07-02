@@ -1,0 +1,21 @@
+{
+  "name": "linkedscraper",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Semi-automated LinkedIn feed watcher that forwards matching posts to a webhook.",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "help": "PLAYWRIGHT_BROWSERS_PATH=0 node src/cli.js help",
+    "login": "PLAYWRIGHT_BROWSERS_PATH=0 node src/cli.js login",
+    "scan": "PLAYWRIGHT_BROWSERS_PATH=0 node src/cli.js scan",
+    "scan:test": "PLAYWRIGHT_BROWSERS_PATH=0 node src/cli.js scan --target=test",
+    "scan:prod": "PLAYWRIGHT_BROWSERS_PATH=0 node src/cli.js scan --target=prod",
+    "inspect-feed": "PLAYWRIGHT_BROWSERS_PATH=0 node src/cli.js inspect-feed"
+  },
+  "dependencies": {
+    "playwright": "^1.54.0"
+  }
+}

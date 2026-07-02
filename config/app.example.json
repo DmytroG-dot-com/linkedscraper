@@ -1,0 +1,44 @@
+{
+  "browser": {
+    "profileDir": "./data/linkedin-profile",
+    "headless": false,
+    "slowMoMs": 0
+  },
+  "scan": {
+    "feedUrl": "https://www.linkedin.com/feed/",
+    "sendAllVisiblePosts": false,
+    "scrolls": 90,
+    "pauseMs": 1800,
+    "pauseJitterMs": 400,
+    "minCycleDurationMs": 0,
+    "minScrollsBeforeCycleEnd": 90,
+    "stopAfterConsecutiveNoNewScrolls": 3,
+    "scrollDistancePx": 2200,
+    "refreshCycles": 3,
+    "refreshPauseMs": 12000,
+    "stopAfterConsecutiveNoNewCycles": 2,
+    "maxCandidates": 400,
+    "maxMatchesPerRun": null
+  },
+  "filters": {
+    "startsWithAny": [],
+    "containsAny": [
+      "hiring"
+    ],
+    "authorHeadlineContainsAny": [],
+    "excludeIfContainsAny": [],
+    "minimumScore": 1
+  },
+  "delivery": {
+    "mode": "immediate",
+    "target": "test",
+    "dryRun": false,
+    "webhooks": {
+      "test": "https://your-n8n-instance.example/webhook-test/replace-me",
+      "prod": "https://your-n8n-instance.example/webhook/replace-me"
+    }
+  },
+  "storage": {
+    "stateFile": "./data/state.json"
+  }
+}
